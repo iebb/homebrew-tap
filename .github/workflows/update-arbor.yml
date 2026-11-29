@@ -1,0 +1,79 @@
+name: Update Arbor Cask
+
+on:
+  repository_dispatch:
+    types: [arbor-release]
+  workflow_dispatch:
+  schedule:
+    - cron: '*/30 * * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Sync Casks/arbor.rb with latest iebb/arbor release
+        id: sync
+        env:
+          PAYLOAD_VERSION: ${{ github.event.client_payload.version }}
+          PAYLOAD_SHA256: ${{ github.event.client_payload.sha256 }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+
+          version = os.environ.get("PAYLOAD_VERSION", "").strip().lstrip("v")
+          sha256 = os.environ.get("PAYLOAD_SHA256", "").strip().lower()
+
+          if not version or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+              req = urllib.request.Request(
+                  "https://api.github.com/repos/iebb/arbor/releases/latest",
+                  headers={"Accept": "application/vnd.github+json", "User-Agent": "iebb-homebrew-tap"}
+              )
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  rel = json.loads(r.read().decode())
+              tag = rel.get("tag_name", "")
+              version = tag.lstrip("v")
+              assets = {a["name"]: a for a in rel.get("assets", [])}
+              zip_name = f"Arbor-{version}.zip"
+              sha_name = f"{zip_name}.sha256"
+              if sha_name in assets:
+                  sreq = urllib.request.Request(
+                      assets[sha_name]["browser_download_url"],
+                      headers={"User-Agent": "iebb-homebrew-tap"}
+                  )
+                  with urllib.request.urlopen(sreq, timeout=20) as sr:
+                      sha256 = sr.read().decode().strip().split()[0].lower()
+              elif zip_name in assets and assets[zip_name].get("digest", "").startswith("sha256:"):
+                  sha256 = assets[zip_name]["digest"].split(":", 1)[1].lower()
+
+          if not version or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+              raise SystemExit(f"Could not resolve valid version ({version}) and sha256 ({sha256})")
+
+          cask_path = "Casks/arbor.rb"
+          current = open(cask_path, encoding="utf-8").read()
+          updated = re.sub(r'version "[^"]+"', f'version "{version}"', current, count=1)
+          updated = re.sub(r'sha256 "[^"]+"', f'sha256 "{sha256}"', updated, count=1)
+
+          if updated == current:
+              print(f"Casks/arbor.rb is already up to date at {version}")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write("changed=false\n")
+          else:
+              open(cask_path, "w", encoding="utf-8").write(updated)
+              print(f"Updated Casks/arbor.rb to {version} ({sha256})")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                  out.write(f"changed=true\nversion={version}\n")
+          PY
+
+      - name: Commit and push updated cask
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/arbor.rb
+          git commit -m "Update arbor cask to ${{ steps.sync.outputs.version }}"
+          git push
