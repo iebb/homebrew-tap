@@ -6,8 +6,8 @@ cask "arbor" do
 
   url "https://github.com/iebb/arbor/releases/download/v#{version}/Arbor-#{version}.zip"
   name "Arbor"
-  desc "Native Windows 11 File Explorer for macOS"
-  homepage "https://arbor.ieb.app"
+  desc "File manager modelled on Windows 11 File Explorer"
+  homepage "https://arbor.ieb.app/"
 
   livecheck do
     url :url
@@ -15,7 +15,7 @@ cask "arbor" do
   end
 
   auto_updates true
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   app "Arbor.app"
 
