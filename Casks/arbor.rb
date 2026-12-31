@@ -1,8 +1,8 @@
 # Homebrew cask for Arbor (synced automatically to iebb/homebrew-tap on each release).
 #   brew install --cask iebb/tap/arbor
 cask "arbor" do
-  version "1.0.6"
-  sha256 "49d5f23d0413eadd5b8ca6c727f8b1c709818b83353112d9b7a122339179cb80"
+  version "1.0.7"
+  sha256 "f37d853f095a53dcc3b7f51b2ed4f5caeb6a59a27c3f93223601e34343f16b75"
 
   url "https://github.com/iebb/arbor/releases/download/v#{version}/Arbor-#{version}.zip"
   name "Arbor"
